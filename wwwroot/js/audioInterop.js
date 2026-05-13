@@ -18,7 +18,7 @@ function sendBuffer(floatBuffer) {
 }
 
 async function acquireWakeLock() {
-    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+    if (wakeLockSentinel || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
 
     try {
         wakeLockSentinel = await navigator.wakeLock.request('screen');
