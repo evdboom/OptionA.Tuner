@@ -30,6 +30,9 @@ jobs:
       - name: Install WASM workload
         run: dotnet workload install wasm-tools
 
+      - name: Version service worker cache
+        run: sed -i "s/optiona-tuner-v[0-9]*/optiona-tuner-${GITHUB_SHA}/" wwwroot/service-worker.js
+
       - name: Publish Blazor WASM
         run: dotnet publish OptionA.Tuner.csproj -c Release -o publish
 

@@ -16,14 +16,32 @@ public sealed class AudioCaptureService(IJSRuntime jsRuntime) : IAsyncDisposable
 
     private async Task EnsureModuleAsync()
     {
-        _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/audioInterop.js");
+        try
+        {
+            _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/audioInterop.js");
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Failed to load audio interop module: {ex.Message}");
+            throw;
+        }
     }
 
     public async Task<bool> CheckSupportedAsync()
     {
         await EnsureModuleAsync();
-        IsSupported = await _module!.InvokeAsync<bool>("isSupported");
-        return IsSupported.Value;
+
+        try
+        {
+            IsSupported = await _module!.InvokeAsync<bool>("isSupported");
+            return IsSupported.Value;
+        }
+        catch (Exception ex)
+        {
+            IsSupported = false;
+            Console.Error.WriteLine($"Failed to check microphone support: {ex.Message}");
+            throw;
+        }
     }
 
     public async Task StartAsync(double noiseFloorRms)
@@ -57,7 +75,16 @@ public sealed class AudioCaptureService(IJSRuntime jsRuntime) : IAsyncDisposable
         if (IsListening)
         {
             await EnsureModuleAsync();
-            await _module!.InvokeVoidAsync("setNoiseFloor", noiseFloorRms);
+
+            try
+            {
+                await _module!.InvokeVoidAsync("setNoiseFloor", noiseFloorRms);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Failed to update microphone noise gate: {ex.Message}");
+                throw;
+            }
         }
     }
 

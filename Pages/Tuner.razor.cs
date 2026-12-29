@@ -169,15 +169,25 @@ namespace OptionA.Tuner.Pages
 
         private async Task OnNoiseGateChanged(ChangeEventArgs args)
         {
-            if (int.TryParse(args.Value?.ToString(), out var value) && value >= -60 && value <= -10)
-            {
-                NoiseGateDb = value;
-                await LocalStorage.SetNoiseGateDbAsync(NoiseGateDb);
-                await AudioCapture.SetNoiseFloorAsync(NoiseGateRms);
-            }
-        }
+                if (int.TryParse(args.Value?.ToString(), out var value) && value >= -60 && value <= -10)
+                {
+                    NoiseGateDb = value;
 
-        public void Dispose()
+                    try
+                    {
+                        await LocalStorage.SetNoiseGateDbAsync(NoiseGateDb);
+                        await AudioCapture.SetNoiseFloorAsync(NoiseGateRms);
+                        _audioError = null;
+                    }
+                    catch (Exception ex)
+                    {
+                        _audioError = "The noise gate could not be updated. Please reload the page and try again.";
+                        Console.Error.WriteLine($"Failed to update noise gate: {ex.Message}");
+                    }
+                }
+            }
+
+            public void Dispose()
         {
             AudioCapture.OnPitchReceived -= ProcessPitch;
         }
