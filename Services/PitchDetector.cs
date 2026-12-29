@@ -16,12 +16,14 @@ public static class PitchDetector
     /// <param name="sampleRate">Sample rate in Hz (e.g., 44100)</param>
     /// <param name="minFrequency">Minimum detectable frequency in Hz</param>
     /// <param name="maxFrequency">Maximum detectable frequency in Hz</param>
+    /// <param name="noiseFloorRms">Minimum RMS signal level required for pitch detection</param>
     /// <returns>Detected frequency in Hz, or null if no pitch detected</returns>
     public static double? DetectPitch(
         float[] samples,
         int sampleRate,
         double minFrequency = 50.0,
-        double maxFrequency = 1200.0)
+        double maxFrequency = 1200.0,
+        double noiseFloorRms = NoiseFloorRms)
     {
         if (samples.Length == 0)
         {
@@ -30,7 +32,7 @@ public static class PitchDetector
 
         // Noise gate: check RMS level
         var rms = CalculateRms(samples);
-        if (rms < NoiseFloorRms)
+        if (rms < noiseFloorRms)
         {
             return null;
         }
@@ -188,7 +190,7 @@ public static class PitchDetector
         var beta = data[peakIndex];
         var gamma = data[peakIndex + 1];
 
-        var denominator = 2.0 * (2.0 * beta - alpha - gamma);
+        var denominator = 2.0 * (alpha - 2.0 * beta + gamma);
 
         if (Math.Abs(denominator) < 1e-10)
         {

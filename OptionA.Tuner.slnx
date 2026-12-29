@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="OptionA.Tuner.csproj" />
+  <Project Path="Tests/OptionA.Tuner.Tests/OptionA.Tuner.Tests.csproj" />
+</Solution>

@@ -3,8 +3,11 @@ let analyser = null;
 let mediaStream = null;
 let timerId = null;
 let workletNode = null;
+let pitchWorker = null;
 let dotNetHelper = null;
 let isRunning = false;
+let workerBusy = false;
+let noiseFloorRms = 0.01;
 let wakeLockSentinel = null;
 let visibilityHandlerAttached = false;
 
@@ -12,9 +15,14 @@ let visibilityHandlerAttached = false;
 const TICK_INTERVAL_MS = 33;
 
 function sendBuffer(floatBuffer) {
-    if (!dotNetHelper) return;
-    const bytes = new Uint8Array(floatBuffer.buffer);
-    dotNetHelper.invokeMethodAsync('ReceiveAudioData', bytes);
+    if (!pitchWorker || !audioContext || workerBusy) return;
+
+    workerBusy = true;
+    pitchWorker.postMessage({
+        samples: floatBuffer,
+        sampleRate: audioContext.sampleRate,
+        noiseFloorRms
+    }, [floatBuffer.buffer]);
 }
 
 async function acquireWakeLock() {
@@ -42,8 +50,20 @@ async function releaseWakeLock() {
     }
 }
 
-export async function startMicrophone(objRef) {
+export async function startMicrophone(objRef, initialNoiseFloorRms) {
     dotNetHelper = objRef;
+    noiseFloorRms = initialNoiseFloorRms;
+    pitchWorker = new Worker('./js/pitchWorker.js');
+    pitchWorker.onmessage = (event) => {
+        workerBusy = false;
+        if (!isRunning || !dotNetHelper) return;
+        if (event.data.error) {
+            console.error('Pitch worker error:', event.data.error);
+            return;
+        }
+
+        dotNetHelper.invokeMethodAsync('ReceivePitch', event.data.frequency);
+    };
 
     try {
         mediaStream = await navigator.mediaDevices.getUserMedia({
@@ -103,6 +123,12 @@ export async function startMicrophone(objRef) {
         return audioContext.sampleRate;
     } catch (err) {
         console.error('Microphone access error:', err);
+        pitchWorker?.terminate();
+        pitchWorker = null;
+        mediaStream?.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+        audioContext?.close();
+        audioContext = null;
         throw err;
     }
 }
@@ -125,6 +151,10 @@ async function handleVisibilityChange() {
     }
 }
 
+export async function setNoiseFloor(value) {
+    noiseFloorRms = value;
+}
+
 export async function stopMicrophone() {
     isRunning = false;
 
@@ -138,6 +168,12 @@ export async function stopMicrophone() {
         workletNode.disconnect();
         workletNode = null;
     }
+
+    if (pitchWorker) {
+        pitchWorker.terminate();
+        pitchWorker = null;
+    }
+    workerBusy = false;
 
     if (mediaStream) {
         mediaStream.getTracks().forEach(track => track.stop());

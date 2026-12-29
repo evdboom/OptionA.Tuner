@@ -15,8 +15,8 @@
     --color-warning: #f7b731;
     --color-flat: #e74c3c;
     --color-sharp: #e74c3c;
-    --color-accent: #667eea;
-    --color-accent-hover: #764ba2;
+    --color-accent: #3f8f9b;
+    --color-accent-hover: #327783;
     --gauge-track: #2a3a5c;
     --needle-color: #ffffff;
     --border-color: #2a3a5c;
@@ -563,14 +563,15 @@ h1:focus {
 }
 
 .btn-start {
-    background: linear-gradient(135deg, var(--color-accent), var(--color-accent-hover));
+    background: var(--color-accent);
     color: white;
-    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    box-shadow: 0 3px 10px rgba(63, 143, 155, 0.3);
 }
 
 .btn-start:hover {
+    background: var(--color-accent-hover);
     transform: translateY(-1px);
-    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+    box-shadow: 0 5px 14px rgba(63, 143, 155, 0.4);
 }
 
 .btn-start:active {
@@ -604,6 +605,34 @@ h1:focus {
 
 .error-message p {
     margin-bottom: 0.5rem;
+}
+
+.error-message.compact {
+    padding: 0.75rem 1rem;
+}
+
+.noise-gate-control {
+    min-width: 170px;
+}
+
+.noise-gate-setting {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+}
+
+.noise-gate-setting input {
+    width: 110px;
+    accent-color: var(--color-accent);
+}
+
+.storage-note {
+    margin-top: 0.6rem;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    text-align: center;
 }
 
 /* ============================================

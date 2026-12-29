@@ -29,19 +29,43 @@
                     <button class="pitch-btn" @onclick="IncrementPitch" disabled="@(!CanIncrementPitch)">+</button>
                 </div>
             </div>
+            <div class="control-group noise-gate-control">
+                <label for="noise-gate">Noise gate (dBFS)</label>
+                <div class="noise-gate-setting">
+                    <input id="noise-gate" type="range" min="-60" max="-10" step="1"
+                           value="@NoiseGateDb" @oninput="OnNoiseGateChanged" />
+                    <span>@NoiseGateDb dBFS</span>
+                </div>
+            </div>
         </div>
+        @if (LocalStorage.LastError is not null)
+        {
+            <p class="storage-note" role="status">@LocalStorage.LastError</p>
+        }
     </header>
 
     <main class="tuner-main">
-        @if (!_isSupported)
+        @if (_initializationError is not null)
         {
-            <div class="error-message">
-                <p>⚠ Your browser does not support microphone access.</p>
-                <p>Please use a modern browser (Chrome, Firefox, Edge, Safari).</p>
+            <div class="error-message" role="alert">
+                <p>@_initializationError</p>
+            </div>
+        }
+        else if (!_isSupported)
+        {
+            <div class="error-message" role="alert">
+                <p>Microphone access is not supported by this browser.</p>
+                <p>Please use a current version of Chrome, Firefox, Edge, or Safari.</p>
             </div>
         }
         else
         {
+            @if (_audioError is not null)
+            {
+                <div class="error-message compact" role="alert">
+                    <p>@_audioError</p>
+                </div>
+            }
             <NoteDisplay Note="_currentNote" IsActive="_isDetecting" />
 
             <TuningGauge CentsOffset="@_smoothedCents" IsActive="_isDetecting" />
@@ -70,152 +94,8 @@
     </main>
 
     <footer class="tuner-footer">
-        <span>No ads. No tracking. Just tuning.</span>
+        <span>OptionA Tuner</span>
     </footer>
 </div>
 
-@code {
-    // Settings
-    private int ReferenceA4 { get; set; } = 440;
-    private string SelectedInstrumentName { get; set; } = "Cello";
-    private InstrumentDefinition _selectedInstrument = InstrumentDefinition.Cello;
 
-    // State
-    private NoteInfo? _currentNote;
-    private bool _isDetecting;
-    private bool _isSupported = true;
-    private double _smoothedCents;
-
-    // Smoothing buffer
-    private readonly Queue<double> _centsHistory = new();
-    private const int SmoothingWindow = 5;
-
-    private bool CanIncrementPitch => ReferenceA4 < 446;
-    private bool CanDecrementPitch => ReferenceA4 > 438;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            // Restore saved preferences
-            var savedInstrument = await LocalStorage.GetInstrumentAsync();
-            if (savedInstrument is not null && InstrumentDefinition.All.Any(i => i.Name == savedInstrument))
-            {
-                SelectedInstrumentName = savedInstrument;
-                _selectedInstrument = InstrumentDefinition.All.First(i => i.Name == savedInstrument);
-            }
-
-            var savedPitch = await LocalStorage.GetReferenceA4Async();
-            if (savedPitch is not null && savedPitch >= 438 && savedPitch <= 446)
-            {
-                ReferenceA4 = savedPitch.Value;
-            }
-
-            _isSupported = await AudioCapture.CheckSupportedAsync();
-            StateHasChanged();
-        }
-    }
-
-    private async Task StartListening()
-    {
-        try
-        {
-            AudioCapture.OnAudioDataReceived += ProcessAudioData;
-            await AudioCapture.StartAsync();
-            _isDetecting = true;
-        }
-        catch
-        {
-            _isDetecting = false;
-            AudioCapture.OnAudioDataReceived -= ProcessAudioData;
-        }
-    }
-
-    private async Task StopListening()
-    {
-        AudioCapture.OnAudioDataReceived -= ProcessAudioData;
-        await AudioCapture.StopAsync();
-        _isDetecting = false;
-        _currentNote = null;
-        _smoothedCents = 0;
-        _centsHistory.Clear();
-    }
-
-    // Track previous render values to skip needless Blazor diffs
-    private string? _lastRenderedNote;
-    private int _lastRenderedOctave;
-    private int _lastRenderedCentsRounded;
-
-    private void ProcessAudioData(float[] buffer)
-    {
-        var frequency = PitchDetector.DetectPitch(buffer, AudioCapture.SampleRate);
-
-        if (frequency.HasValue)
-        {
-            var note = NoteMapper.Map(frequency.Value, ReferenceA4);
-
-            _currentNote = note;
-
-            // Smoothing
-            _centsHistory.Enqueue(note.CentsOffset);
-            while (_centsHistory.Count > SmoothingWindow)
-            {
-                _centsHistory.Dequeue();
-            }
-
-            _smoothedCents = _centsHistory.Average();
-        }
-        else
-        {
-            // No pitch detected — don't immediately clear; keep showing last note briefly
-            // This prevents flickering during brief silences
-        }
-
-        // Only re-render when the displayed values actually changed
-        var currentCentsRounded = (int)Math.Round(_smoothedCents);
-        if (_currentNote?.Name != _lastRenderedNote
-            || _currentNote?.Octave != _lastRenderedOctave
-            || currentCentsRounded != _lastRenderedCentsRounded)
-        {
-            _lastRenderedNote = _currentNote?.Name;
-            _lastRenderedOctave = _currentNote?.Octave ?? 0;
-            _lastRenderedCentsRounded = currentCentsRounded;
-            InvokeAsync(StateHasChanged);
-        }
-    }
-
-    private async Task OnInstrumentChanged()
-    {
-        _selectedInstrument = InstrumentDefinition.All.First(i => i.Name == SelectedInstrumentName);
-        await LocalStorage.SetInstrumentAsync(SelectedInstrumentName);
-    }
-
-    private async Task OnInstrumentPickerChanged(string name)
-    {
-        SelectedInstrumentName = name;
-        await OnInstrumentChanged();
-    }
-
-    private async Task IncrementPitch()
-    {
-        if (CanIncrementPitch)
-        {
-            ReferenceA4++;
-            await LocalStorage.SetReferenceA4Async(ReferenceA4);
-        }
-    }
-
-    private async Task DecrementPitch()
-    {
-        if (CanDecrementPitch)
-        {
-            ReferenceA4--;
-            await LocalStorage.SetReferenceA4Async(ReferenceA4);
-        }
-    }
-
-    public void Dispose()
-    {
-        AudioCapture.OnAudioDataReceived -= ProcessAudioData;
-    }
-}
