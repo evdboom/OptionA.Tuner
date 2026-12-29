@@ -11,6 +11,9 @@
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <RunAOTCompilation>true</RunAOTCompilation>
     <WasmStripILAfterAOT>true</WasmStripILAfterAOT>
+    <!-- Edge Enhanced Security uses a WASM interpreter that does not yet support exnref. -->
+    <WasmEnableExceptionHandling>false</WasmEnableExceptionHandling>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
     <TrimMode>partial</TrimMode>
     <InvariantGlobalization>true</InvariantGlobalization>
     <BlazorEnableTimeZoneSupport>false</BlazorEnableTimeZoneSupport>
